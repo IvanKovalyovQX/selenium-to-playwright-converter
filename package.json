@@ -1,0 +1,23 @@
+{
+  "name": "pw-migrate",
+  "version": "0.1.0",
+  "description": "Assisted migration of legacy UI tests (PoC: Selenium-Java) into Playwright TypeScript via a structured IR",
+  "type": "module",
+  "bin": { "pw-migrate": "dist/cli/main.js" },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "pw-migrate": "node dist/cli/main.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}
