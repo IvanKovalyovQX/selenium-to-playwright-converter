@@ -132,7 +132,7 @@ environment.
 
 ```text
 pw-migrate frameworks
-pw-migrate analyze --from <src> --in <dir> [--semantic-locators] [--json]
+pw-migrate analyze --from <src> --in <dir> [--locators semantic|passthrough] [--semantic-locators] [--json]
 pw-migrate convert --from <src> --in <dir> --out <dir> [options]
 pw-migrate report  [--input <report.json>]
 pw-migrate --help | --version
@@ -154,7 +154,8 @@ pw-migrate --help | --version
 | `--dry-run` | off | Print the summary and the file count; write nothing |
 | `--verify` | off | Run `tsc --noEmit` and `playwright test --list` on the output |
 | `--emit-ir` | off | Also write `<out>/ir.json` (the IR, for debugging or tooling) |
-| `--semantic-locators` | off | Add `getByRole` / `getByTestId` suggestions as comments and in the report; never applied |
+| `--locators semantic\|passthrough` | `semantic` | `semantic` uses `getByRole`/`getByTestId`/`getByLabel`/`getByPlaceholder` where they select the same element; `passthrough` keeps every source locator verbatim |
+| `--semantic-locators` | off | List further, not exactly equivalent upgrades as comments and in the report; never applied |
 | `--on-unknown comment\|skip` | `comment` | `skip` leaves the `TODO (migration)` markers out of the code (they stay in the report) |
 
 Exit codes:
@@ -234,14 +235,31 @@ Each line keeps the source locator as a comment, and `// migration:` comments ex
 
 Conversion rules in short:
 
-- **Locators** are kept as they were (`#id`, CSS, `xpath=…`), de-duplicated, and placed in page
-  objects. Semantic locators are only suggested (`--semantic-locators`).
+- **Locators** are de-duplicated and placed in page objects. Where a Playwright-recommended locator
+  selects the same element, it is used instead of the source one:
+
+  | Source | Generated |
+  |---|---|
+  | `By.xpath("(//li[@role='tab' and text()='yarn'])[1]")` | `getByRole("tab", { name: "yarn", exact: true }).first()` |
+  | `By.xpath("//button[text()='Sign in']")`, `//a[.='…']`, `//h2[normalize-space()='…']` | `getByRole("button" / "link" / "heading", { name, exact: true })` (+ `level` for headings) |
+  | `//*[@role='dialog' and @aria-label='Confirm']`, `//a[contains(text(),'Help')]` | `getByRole("dialog", { name: "Confirm", exact: true })`, `getByRole("link", { name: "Help" })` |
+  | `By.linkText("Log out")` / `By.partialLinkText("Log")` | `getByRole("link", { name: "Log out", exact: true })` / `{ name: "Log" }` |
+  | `[data-testid='x']`, `input[placeholder='x']`, `button[aria-label='x']` | `getByTestId("x")`, `getByPlaceholder("x", { exact: true })`, `getByLabel("x", { exact: true })` |
+
+  Everything else is kept verbatim (`#id`, `[name=…]`, other CSS, `xpath=…`): ids, classes,
+  positions (`[2]`) or descendant paths carry no role or accessible name to translate.
+  `--locators passthrough` keeps every source locator verbatim; `--semantic-locators` lists the
+  remaining upgrades that are not exactly equivalent, as suggestions.
 - **Waits**: redundant ones (implicit waits, waits on the element used next, sleeps before an
   interaction) are removed; meaningful ones become web-first `expect(...)` assertions; anything else
   is flagged.
 - **Assertions** (JUnit, TestNG, Hamcrest, AssertJ) become `expect…` page-object methods.
 - **Values** go to `data/test-data.ts`. Fixed values stay fixed; values the source generated
-  (`System.currentTimeMillis()`, `UUID.randomUUID()`) become generator functions.
+  (`System.currentTimeMillis()`, `UUID.randomUUID()`) become generator functions. Keys say what
+  the value is for: one value per element keeps the element's name (`welcomeMessageText`); when
+  an element is checked against several texts, each key is named after its value
+  (`headingInstallation`, `headingReleaseNotes`). Numbers and values without letters are numbered
+  (`orderTotalText`, `orderTotalText2`).
 - **Data-driven tests** whose rows are literals in the source (`@DataProvider` returning
   `new Object[][]{…}`, `@ValueSource`, `@CsvSource`) become one Playwright test per row; other
   providers are flagged.
@@ -313,7 +331,7 @@ process.exitCode = exitCodeFor(report); // 0 or 1, as the CLI
 | `getFramework` | `(id) => FrameworkParser \| undefined` | Look one up by `--from` id |
 | `readSources` | `(root, extensions) => Promise<SourceFile[]>` | Read sources (relative `/` paths, build folders skipped) |
 | `analyze` | `(framework, files, sourceRoot, { semanticLocators? }) => { suite, report }` | Parse + passes; no output |
-| `convert` | `(framework, files, sourceRoot, { outDir?, onUnknown?, semanticLocators? }) => { suite, files, report }` | Full pipeline; returns `EmittedFile[]` (`{ path, content }`) |
+| `convert` | `(framework, files, sourceRoot, { outDir?, onUnknown?, locators?, semanticLocators? }) => { suite, files, report }` | Full pipeline; returns `EmittedFile[]` (`{ path, content }`) |
 | `writeFiles` | `(outDir, files) => Promise<void>` | Write emitted files (creates folders, overwrites) |
 | `verifyOutput` | `(outDir) => VerifyResult` | `tsc --noEmit` + `playwright test --list` in `outDir` |
 | `renderMarkdown` | `(report) => string` | The Markdown report |

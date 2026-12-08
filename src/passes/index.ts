@@ -1,12 +1,12 @@
 import type { IrSuite } from "../ir/types.js";
 import { extractDataset } from "./dataset.js";
-import { buildLocatorCatalog } from "./locator-catalog.js";
+import { buildLocatorCatalog, type CatalogOptions } from "./locator-catalog.js";
 import { classifyWaits } from "./waits.js";
 
 /** Runs the analysis passes in order. Each pass mutates the IR in place. */
-export function runPasses(suite: IrSuite): IrSuite {
+export function runPasses(suite: IrSuite, opts: CatalogOptions = {}): IrSuite {
   classifyWaits(suite);
-  buildLocatorCatalog(suite);
+  buildLocatorCatalog(suite, opts);
   extractDataset(suite);
   flagSuiteLevelHooks(suite);
   for (const step of suite.files.flatMap((f) => [...f.hooks.flatMap((h) => h.steps), ...f.tests.flatMap((t) => t.steps)])) {

@@ -35,7 +35,8 @@ The CLI is also available as `node dist/cli/main.js …`, or as `pw-migrate …`
 | `report [--input <report.json>]` | re-render a saved report |
 
 `convert` flags: `--to playwright-ts` (default), `--report <path>` (default `./conversion-report.md` + `.json`),
-`--semantic-locators` (suggestions only, never applied), `--emit-ir` (`<out>/ir.json`), `--verify`
+`--locators semantic|passthrough` (default `semantic`: Playwright-recommended locators where equivalent),
+`--semantic-locators` (further suggestions only, never applied), `--emit-ir` (`<out>/ir.json`), `--verify`
 (`tsc --noEmit` + `playwright test --list` in the output, using locally installed binaries only — run
 `npm install` in the output first; without it verification is skipped with instructions),
 `--dry-run` (write nothing), `--on-unknown comment|skip`.
@@ -88,7 +89,8 @@ Class-level JUnit/TestNG hooks live on `IrTestFile.hooks`.
 
 | Source | Result |
 |---|---|
-| `By.id/cssSelector/xpath/name/className/tagName/linkText/partialLinkText`, `@FindBy` | passthrough `page.locator(...)` (`#id`, `xpath=…`, `a:text-is(…)`) |
+| `By.linkText/partialLinkText`; XPath of a role (explicit `@role` or `button`/`a`/`h1-6`) by text or aria-label, incl. `(…)[n]`; CSS `[data-testid]`, `[aria-label]`, `[placeholder]` | Playwright-recommended `getByRole/getByTestId/getByLabel/getByPlaceholder` (+ `.first()`/`.nth()`) |
+| other `By.id/cssSelector/xpath/name/className/tagName`, `@FindBy` | passthrough `page.locator(...)` (`#id`, `xpath=…`); `--locators passthrough` keeps all locators verbatim |
 | `click`, `sendKeys` (→ `fill`; `clear()+sendKeys()` merged), `Keys.X` (→ `press`), `clear`, `Select.selectBy*`, `Actions.moveToElement/click/doubleClick` | page-object action method |
 | JUnit 4/5, TestNG `assertEquals/True/False`, Hamcrest `assertThat(x, equalTo/containsString)`, AssertJ `assertThat(x).isEqualTo/contains/isTrue` on `getText`, `getAttribute`, `isDisplayed/Enabled/Selected`, `findElements().size()`, `getTitle`, `getCurrentUrl` | `expect…` page-object method (web-first assertion) |
 | implicit/page-load waits; `WebDriverWait` visible/clickable/present on the element used next; `sleep` before an interaction | **removed** (provenance comment) |
@@ -97,13 +99,16 @@ Class-level JUnit/TestNG hooks live on `IrTestFile.hooks`.
 | driver creation/quit, window sizing, `PageFactory`, `WebDriverManager`, browser options, logging | removed as infrastructure (comment) |
 | `if`/loops/`try`, `JavascriptExecutor`, frames/windows/alerts, data-driven parameters, calls outside the scanned project, anything else | `unknown` / `call` → `// TODO (migration)` + review list |
 
-Values used for input or verification go to `data/test-data.ts`, deduplicated deterministically. A
+Values used for input or verification go to `data/test-data.ts`, deduplicated deterministically.
+Keys name the purpose (`welcomeMessageText`); several texts for the same element are named after
+their value (`headingInstallation`, `headingReleaseNotes`), not numbered. A
 fixed value stays fixed; only values the source generated (`System.currentTimeMillis()`,
 `UUID.randomUUID()`) become generators. Navigation paths stay in the page objects (`openPage()`).
 
 ## Decisions taken for the spec's open questions
 
-Q-02 TS-only · Q-03 rules-only (no LLM pass) · Q-04 semantic locators suggest-only · Q-05 no
+Q-02 TS-only · Q-03 rules-only (no LLM pass) · Q-04 semantic locators applied where exactly equivalent
+(changed from suggest-only on request; `--locators passthrough` restores verbatim locators), others suggest-only · Q-05 no
 coverage target yet (measure first). Q-01 (next frontend) is left open.
 
 ## Known limitations (PoC)

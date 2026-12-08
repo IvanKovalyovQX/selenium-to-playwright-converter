@@ -42,7 +42,9 @@ export type LocatorStrategy =
   | "role"
   | "testid"
   | "linkText"
-  | "partialLinkText";
+  | "partialLinkText"
+  | "label"
+  | "placeholder";
 
 export interface IrLocator {
   strategy: LocatorStrategy;
@@ -55,6 +57,10 @@ export interface IrLocator {
   ref?: string;
   /** Original source expression, e.g. `By.id("apply-coupon")`. */
   origin?: string;
+  /** Options of a semantic locator: accessible name, exact match, heading level. */
+  options?: { name?: string; exact?: boolean; level?: number };
+  /** Pick one match by position (0 = `.first()`), as an XPath `(…)[n]` did. */
+  nth?: number;
 }
 
 export type GeneratorKind = "timestamp" | "uuid";
@@ -189,6 +195,8 @@ export interface IrCatalogEntry {
   locator: IrLocator;
   usages: string[];
   suggestion?: string;
+  /** Set when the source locator was rewritten to a Playwright-recommended one: the original `strategy=value`. */
+  rewrittenFrom?: string;
 }
 
 export interface IrDatasetEntry {

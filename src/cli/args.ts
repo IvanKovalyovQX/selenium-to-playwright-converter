@@ -5,7 +5,7 @@ export interface ParsedArgs {
   flags: Map<string, string | true>;
 }
 
-const VALUE_FLAGS = new Set(["--from", "--in", "--out", "--to", "--report", "--on-unknown", "--input"]);
+const VALUE_FLAGS = new Set(["--from", "--in", "--out", "--to", "--report", "--on-unknown", "--input", "--locators"]);
 const BOOLEAN_FLAGS = new Set(["--semantic-locators", "--emit-ir", "--verify", "--dry-run", "--help", "-h", "--version", "-v", "--json"]);
 
 export function parseArgs(argv: string[]): ParsedArgs {
@@ -47,7 +47,7 @@ export const HELP = `pw-migrate — assisted migration of legacy UI tests to Pla
 Usage:
   pw-migrate frameworks
       List supported source frameworks.
-  pw-migrate analyze --from <src> --in <dir> [--semantic-locators] [--json]
+  pw-migrate analyze --from <src> --in <dir> [--locators semantic|passthrough] [--semantic-locators] [--json]
       Dry inspection: findings + coverage estimate. Writes nothing.
   pw-migrate convert --from <src> --in <dir> --out <dir> [options]
       Convert to a Playwright project + conversion report.
@@ -57,7 +57,10 @@ Usage:
 Convert options:
   --to playwright-ts          Target (default and only target in this version)
   --report <path>             Report path (default ./conversion-report.md, plus .json)
-  --semantic-locators         Include getByRole/getByTestId suggestions (never applied)
+  --locators semantic|passthrough
+                              semantic (default): use getByRole/getByTestId/getByLabel/getByPlaceholder
+                              where equivalent to the source locator; passthrough: keep them verbatim
+  --semantic-locators         Also list upgrades that are not equivalent, as suggestions (never applied)
   --emit-ir                   Also write <out>/ir.json
   --verify                    Run tsc --noEmit and playwright test --list on the output
   --dry-run                   Compute and print the summary; write nothing

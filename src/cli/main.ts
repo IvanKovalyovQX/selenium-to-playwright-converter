@@ -56,7 +56,7 @@ async function loadSources(args: ParsedArgs): Promise<{ fw: NonNullable<ReturnTy
 
 async function analyzeCommand(args: ParsedArgs, out: (s: string) => void): Promise<number> {
   const { fw, inDir, files } = await loadSources(args);
-  const { report } = analyze(fw, files, inDir, { semanticLocators: args.flags.has("--semantic-locators") });
+  const { report } = analyze(fw, files, inDir, { locators: locatorMode(args), semanticLocators: args.flags.has("--semantic-locators") });
   requireTests(report, files.length, inDir);
   if (args.flags.has("--json")) out(JSON.stringify(report, null, 2));
   else {
@@ -76,7 +76,7 @@ async function convertCommand(args: ParsedArgs, out: (s: string) => void): Promi
   if (outDir === inDir || inDir.startsWith(`${outDir}/`)) throw new UsageError("--out must not be the source directory or contain it");
   const dryRun = args.flags.has("--dry-run");
 
-  const result = convert(fw, files, inDir, { outDir, onUnknown, semanticLocators: args.flags.has("--semantic-locators") });
+  const result = convert(fw, files, inDir, { outDir, onUnknown, locators: locatorMode(args), semanticLocators: args.flags.has("--semantic-locators") });
   requireTests(result.report, files.length, inDir);
   const reportBase = resolve((optional(args, "--report") ?? "conversion-report.md").replace(/\.(md|json)$/i, ""));
   if (dryRun) {
@@ -102,6 +102,12 @@ async function reportCommand(args: ParsedArgs, out: (s: string) => void): Promis
   const report = parseReport(raw, input);
   out(renderMarkdown(report));
   return exitCodeFor(report);
+}
+
+function locatorMode(args: ParsedArgs): "semantic" | "passthrough" {
+  const mode = optional(args, "--locators") ?? "semantic";
+  if (mode !== "semantic" && mode !== "passthrough") throw new UsageError("--locators must be 'semantic' or 'passthrough'");
+  return mode;
 }
 
 /** Nothing to migrate is almost always a wrong `--in`: stop before writing an empty project. */

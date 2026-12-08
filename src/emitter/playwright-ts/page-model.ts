@@ -58,7 +58,8 @@ export class PageModel {
     lines.push(`/** Page object assembled by pw-migrate from the source locator catalog. */`);
     lines.push(`export class ${this.className} {`, "  readonly page: Page;");
     for (const l of this.locators) {
-      lines.push(`  /** migrated from ${l.locator.origin ?? `${l.locator.strategy}=${l.locator.value}`} (passthrough) */`);
+      const how = l.rewrittenFrom ? "→ Playwright-recommended locator" : "(passthrough)";
+      lines.push(`  /** migrated from ${l.locator.origin ?? `${l.locator.strategy}=${l.locator.value}`} ${how} */`);
       if (semanticSuggestions && l.suggestion) {
         lines.push(`  // suggestion (review, not applied): this.page.${l.suggestion}`);
       }

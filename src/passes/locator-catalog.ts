@@ -1,14 +1,22 @@
 import type { IrCatalogEntry, IrLocator, IrStep, IrSuite, IrValue } from "../ir/types.js";
 import { deriveLocatorName, memberName, pageNameForGroup, pageNameForUrl, uniqueName } from "./naming.js";
+import { describeLocator, toSemanticLocator } from "./semantic-locators.js";
+
+export interface CatalogOptions {
+  /** `semantic` (default): rewrite to Playwright-recommended locators where the meaning is the same; `passthrough`: keep every source locator verbatim. */
+  locators?: "semantic" | "passthrough";
+}
 
 /** Members every emitted page object already has; locator names must not clash with them. */
 const RESERVED = new Set(["page", "path", "constructor", "openPage", "expectTitle", "expectUrl", "goBack", "goForward", "reload"]);
 
 /**
  * Locator catalog + de-duplication + page-object assembly (spec §7.1, §7.4).
- * Locators pass through unchanged; semantic upgrades are recorded as suggestions only.
+ * Locators with an equivalent Playwright-recommended form (getByRole/getByTestId/getByLabel/
+ * getByPlaceholder) are rewritten to it; all others pass through unchanged, with remaining
+ * semantic upgrades recorded as suggestions only.
  */
-export function buildLocatorCatalog(suite: IrSuite): void {
+export function buildLocatorCatalog(suite: IrSuite, opts: CatalogOptions = {}): void {
   suite.baseUrl = extractBaseUrl(suite);
   const byKey = new Map<string, IrCatalogEntry>();
   const namesByPage = new Map<string, Set<string>>();
@@ -22,10 +30,18 @@ export function buildLocatorCatalog(suite: IrSuite): void {
       let base = loc.name ? memberName(loc.name) : deriveLocatorName(loc);
       if (RESERVED.has(base)) base = `${base}Element`;
       entry = { ref: `L${byKey.size + 1}`, page, name: uniqueName(base, taken), locator: { ...loc }, usages: [] };
-      const suggestion = suggestSemantic(loc);
-      if (suggestion) entry.suggestion = suggestion;
+      const semantic = opts.locators === "passthrough" ? undefined : toSemanticLocator(loc);
+      const source = loc.origin ?? `${loc.strategy}=${loc.value}`;
+      if (semantic) {
+        entry.locator = semantic;
+        entry.rewrittenFrom = `${loc.strategy}=${loc.value}`;
+        suite.transformations.push({ kind: "locator", stepId, detail: `${source} → ${entry.page}.${entry.name} = ${describeLocator(semantic)} (Playwright-recommended)` });
+      } else {
+        const suggestion = suggestSemantic(loc);
+        if (suggestion) entry.suggestion = suggestion;
+        suite.transformations.push({ kind: "locator", stepId, detail: `${source} → ${entry.page}.${entry.name} (passthrough)` });
+      }
       byKey.set(key, entry);
-      suite.transformations.push({ kind: "locator", stepId, detail: `${loc.origin ?? `${loc.strategy}=${loc.value}`} → ${entry.page}.${entry.name} (passthrough)` });
     }
     entry.usages.push(stepId);
     return entry;
