@@ -13,15 +13,19 @@ guarantee: review and run the converted tests.
 ## Quick start
 
 ```console
-npm install && npm run build
+npm install                 # installs dependencies and builds dist/
+npm run demo:analyze        # try it on the bundled sample project
+npm run demo:convert        # → .tmp/demo/playwright + .tmp/demo/conversion-report.md
 
-node dist/cli/main.js frameworks
-node dist/cli/main.js analyze --from selenium-java --in ./legacy
-node dist/cli/main.js convert --from selenium-java --in ./legacy --out ./playwright --verify
-node dist/cli/main.js report --input ./conversion-report.json
+npm run analyze -- --from selenium-java --in ./legacy
+npm run convert -- --from selenium-java --in ./legacy --out ./playwright --verify
 ```
 
-(`npx pw-migrate …` works the same once the package is installed or linked.)
+**Full guide: [`docs/usage.md`](docs/usage.md)**: installation, the migration workflow, CLI
+reference, npm scripts, the generated project, reading the report, the programmatic API and
+troubleshooting.
+
+The CLI is also available as `node dist/cli/main.js …`, or as `pw-migrate …` after `npm link`.
 
 | Command | Purpose |
 |---|---|
@@ -117,7 +121,8 @@ are listed as its dependents. Coverage still counts every step.
 ## Development
 
 ```console
+npm run check       # typecheck + tests + build
 npm test            # vitest: parser, frontend, passes, emitter, CLI (incl. end-to-end tsc + playwright --list)
 npm run typecheck   # strict tsc over src + test
-npm run build
+npm run build       # or build:clean / build:watch
 ```

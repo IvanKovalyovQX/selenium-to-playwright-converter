@@ -5,3 +5,5 @@ dist/
 .claude/
 reports/
 .DS_Store
+selenium/
+playwright/
